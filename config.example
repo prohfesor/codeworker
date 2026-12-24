@@ -1,0 +1,10 @@
+# Copy to "config" (not in git) and adjust. Plain bash assignments.
+
+# Folder that holds one sub-folder per project.
+PROJECTS_DIR=/opt/projects
+
+# Permission mode for all Remote Control sessions.
+PERMISSION_MODE=auto
+
+# A project session with no activity for this many hours is closed.
+IDLE_HOURS=4

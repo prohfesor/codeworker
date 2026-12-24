@@ -1,0 +1,7 @@
+[Unit]
+Description=Close idle codeworker project sessions
+
+[Service]
+Type=oneshot
+Environment="PATH=@PATH@"
+ExecStart="@ROOT@/bin/reap.sh"

@@ -1,0 +1,10 @@
+[Unit]
+Description=Codeworker project session: %i
+StartLimitIntervalSec=300
+StartLimitBurst=5
+
+[Service]
+Environment="PATH=@PATH@"
+ExecStart="@ROOT@/bin/serve.sh" project %i
+Restart=on-failure
+RestartSec=30

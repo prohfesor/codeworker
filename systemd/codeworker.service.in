@@ -1,0 +1,12 @@
+[Unit]
+Description=Codeworker manager session (Remote Control)
+StartLimitIntervalSec=0
+
+[Service]
+Environment="PATH=@PATH@"
+ExecStart="@ROOT@/bin/serve.sh" manager
+Restart=always
+RestartSec=30
+
+[Install]
+WantedBy=default.target

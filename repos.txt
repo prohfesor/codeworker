@@ -1,0 +1,2 @@
+# name        git URL
+fastercomet   git@github.com:prohfesor/fastercomet.git
