@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# projects.sh list | status [name] | open <name> | close <name> | add <name> <git-url>
+# projects.sh list | status [name] | open <name> [--approve <id>] | close <name> | add <name> <git-url>
 set -euo pipefail
 . "$(dirname "$0")/lib.sh"
+. "$ROOT/bin/guard.sh"
 export GIT_TERMINAL_PROMPT=0
 export GIT_SSH_COMMAND="ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o ConnectTimeout=15"
 
@@ -39,7 +40,7 @@ link_env() {
 }
 
 open_project() {
-  local name="$1" d="$PROJECTS_DIR/$1" url
+  local name="$1" approved="${2:-}" d="$PROJECTS_DIR/$1" url
   if [ ! -d "$d/.git" ]; then
     url=$(repo_url "$name")
     [ -n "$url" ] || die "unknown project: $name (use: add $name <git-url>)"
@@ -53,6 +54,13 @@ open_project() {
     echo "WARNING: fetch failed, the code may be out of date"
   elif [ -z "$(git -C "$d" status --porcelain)" ] && git -C "$d" rev-parse -q --verify '@{upstream}' >/dev/null; then
     git -C "$d" merge --ff-only --quiet '@{upstream}' || echo "WARNING: branch has diverged, not updated"
+  fi
+  # After the update, so the check sees the code the session will run.
+  guard "$name" "$d" "$approved"
+  # Only repos the user listed are trusted without a terminal.
+  if ! trusted "$d"; then
+    [ -n "$(repo_url "$name")" ] || die "not trusted and not in repos.txt: $name"
+    trust "$d"
   fi
   systemctl --user reset-failed "$(unit "$name")" 2>/dev/null || true
   systemctl --user start "$(unit "$name")"
@@ -70,7 +78,9 @@ case "$cmd" in
   list) for n in $(names); do status "$n"; done ;;
   status) if [ -n "$name" ]; then valid_name "$name"; status "$name"
           else for n in $(names); do status "$n"; done; df -h "$PROJECTS_DIR" | tail -1; fi ;;
-  open) valid_name "$name"; open_project "$name" ;;
+  open) valid_name "$name"
+        [ $# -eq 2 ] || { [ $# -eq 4 ] && [ "$3" = --approve ]; } || die "usage: open <name> [--approve <id>]"
+        open_project "$name" "${4:-}" ;;
   close) valid_name "$name"; systemctl --user stop "$(unit "$name")"; status "$name" ;;
   add) valid_name "$name"; url="${3:-}"
        [[ -n "$url" && "$url" != -* && "$url" != *[[:space:]]* ]] || die "usage: add <name> <git-url>"
@@ -79,5 +89,5 @@ case "$cmd" in
        [ -z "$(tail -c1 "$ROOT/repos.txt")" ] || echo >>"$ROOT/repos.txt"
        echo "$name   $url" >>"$ROOT/repos.txt"
        status "$name" ;;
-  *) die "usage: projects.sh list | status [name] | open <name> | close <name> | add <name> <git-url>" ;;
+  *) die "usage: projects.sh list | status [name] | open <name> [--approve <id>] | close <name> | add <name> <git-url>" ;;
 esac

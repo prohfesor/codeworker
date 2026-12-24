@@ -38,6 +38,16 @@ use.) Server mode exits after about 10 minutes without network.
 So closing idle projects is our job: a timer stops a project unit after
 `IDLE_HOURS` without activity. It only stops the process and deletes nothing.
 
+## Folder trust
+Trusting `PROJECTS_DIR` does not cover the git repos inside it, so `open` saves
+the trust itself (`hasTrustDialogAccepted` in `~/.claude.json`) for repos listed
+in `repos.txt`. Add only repos you trust.
+
+Before that, `open` looks for `.claude/` files and `.mcp.json`. If there are any,
+it lists them and waits for the user's yes; a later change asks again. This is a
+warning, not a sandbox: it runs only at `open`, and does not inspect other code
+such as build scripts or files a hook calls.
+
 ## Git rules
 Installed as `~/.claude/CLAUDE.md`, so they apply in every project session:
 - Start: fetch and update before changing anything.
@@ -60,7 +70,7 @@ Installed as `~/.claude/CLAUDE.md`, so they apply in every project session:
 Settings: `PROJECTS_DIR`, `PERMISSION_MODE=auto`, `IDLE_HOURS`.
 
 ## Not yet verified
-1. A project session opened from the manager: folder trust is inherited and the
+1. A project session opened from the manager: the
    session appears on the phone.
 2. Idle detection with real sessions.
 3. A second session in the same folder.

@@ -1,2 +1,3 @@
 # name        git URL
 fastercomet   git@github.com:prohfesor/fastercomet.git
+symmetrical-waffle   https://github.com/prohfesor/symmetrical-waffle

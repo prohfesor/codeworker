@@ -54,18 +54,14 @@ done
 echo ok
 
 step "5/8 Folder trust"
-trusted() {
-  jq -e --arg p "$1" '.projects[$p].hasTrustDialogAccepted == true' \
-    "${CLAUDE_CONFIG_DIR:-$HOME}/.claude.json" >/dev/null 2>&1
-}
-for d in "$ROOT" "$PROJECTS_DIR"; do
-  if trusted "$d"; then echo "trusted: $d"; continue; fi
-  echo "Claude will open in $d. Accept the trust prompt, then type /exit."
-  [ "$d" != "$PROJECTS_DIR" ] || echo "This also covers every repo cloned there, including its hooks: add only repos you trust."
+if trusted "$ROOT"; then
+  echo "trusted: $ROOT"
+else
+  echo "Claude will open in $ROOT. Accept the trust prompt, then type /exit."
   confirm "Open it now?" || die "Remote Control does not start in untrusted folders"
-  (cd "$d" && claude) || true
-  trusted "$d" || echo "NOTE: could not confirm trust for $d"
-done
+  (cd "$ROOT" && claude) || true
+  trusted "$ROOT" || echo "NOTE: could not confirm trust for $ROOT"
+fi
 
 step "6/8 Git identity"
 for k in name email; do

@@ -17,4 +17,8 @@ export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
 
 valid_name() { [[ "$1" =~ ^[A-Za-z0-9_][A-Za-z0-9._-]*$ ]] || die "bad project name: $1"; }
 unit() { echo "codeworker-project@$1.service"; }
+trusted() {
+  jq -e --arg p "$1" '.projects[$p].hasTrustDialogAccepted == true' \
+    "${CLAUDE_CONFIG_DIR:-$HOME}/.claude.json" >/dev/null 2>&1
+}
 repo_url() { awk -v n="$1" '$1 == n { print $2; exit }' "$ROOT/repos.txt"; }
