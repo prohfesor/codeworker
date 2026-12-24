@@ -6,6 +6,17 @@ set -euo pipefail
 export GIT_TERMINAL_PROMPT=0
 export GIT_SSH_COMMAND="ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o ConnectTimeout=15"
 
+# A web link is tried over SSH first; the link itself is the fallback.
+pick_url() {
+  local url="${1%/}" ssh
+  if [[ "$url" =~ ^https://([^/@]+)/(.+)$ ]]; then
+    ssh="git@${BASH_REMATCH[1]}:${BASH_REMATCH[2]%.git}.git"
+    if git ls-remote -- "$ssh" >/dev/null 2>&1 </dev/null; then url="$ssh"
+    else echo "SSH did not work for $ssh, using HTTPS (push may need a token)" >&2; fi
+  fi
+  echo "$url"
+}
+
 names() {
   {
     awk '$1 !~ /^#/ && NF >= 2 { print $1 }' "$ROOT/repos.txt"
@@ -44,6 +55,7 @@ open_project() {
   if [ ! -d "$d/.git" ]; then
     url=$(repo_url "$name")
     [ -n "$url" ] || die "unknown project: $name (use: add $name <git-url>)"
+    url=$(pick_url "$url")
     git clone --quiet -- "$url" "$d" </dev/null || die "clone failed: $name"
   fi
   link_env "$name"
@@ -84,7 +96,9 @@ case "$cmd" in
   close) valid_name "$name"; systemctl --user stop "$(unit "$name")"; status "$name" ;;
   add) valid_name "$name"; url="${3:-}"
        [[ -n "$url" && "$url" != -* && "$url" != *[[:space:]]* ]] || die "usage: add <name> <git-url>"
+       [[ ! "$url" =~ ^https?://[^/]*@ ]] || die "remove the user name or token from the URL: repos.txt is committed"
        [ -z "$(repo_url "$name")" ] || die "already listed: $name"
+       url=$(pick_url "$url")
        [ -d "$PROJECTS_DIR/$name/.git" ] || git clone --quiet -- "$url" "$PROJECTS_DIR/$name" </dev/null || die "clone failed"
        [ -z "$(tail -c1 "$ROOT/repos.txt")" ] || echo >>"$ROOT/repos.txt"
        echo "$name   $url" >>"$ROOT/repos.txt"
