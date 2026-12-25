@@ -14,21 +14,19 @@ cd "$dir"
 stopping=
 trap 'stopping=1' TERM INT
 
-# Pass the log through and save the session to resume next time. After a plain
-# start that is the first one connected (an old one comes back before the new one).
-# After `open --new` it is the last one from the first 30 s that is not the old one.
+# Save the session to resume next time, read from this run's journal. (Piping claude's
+# output instead makes it draw a screen every second and print no session ids.)
+# After a plain start that is the first one connected: an old one comes back before
+# the new one. After `open --new` it is the last one that is not the old one.
 watch_log() {
-  local mode="$1" old="$2" line id saved=
-  trap '' TERM INT
-  while IFS= read -r line; do
-    printf '%s\n' "$line"
-    [[ "$line" =~ Connected.*/code/(session_[A-Za-z0-9]+) ]] || continue
-    id="${BASH_REMATCH[1]}"
-    case "$mode" in
-      first) [ -n "$saved" ] || save_session "$name" "$id" "$dir" ;;
-      new) [ "$id" = "$old" ] || [ "$SECONDS" -gt 30 ] || save_session "$name" "$id" "$dir" ;;
-    esac
-    saved=1
+  local mode="$1" old="$2" ids id n
+  for n in {1..15}; do
+    sleep 2
+    ids=$(journalctl --user "_SYSTEMD_INVOCATION_ID=${INVOCATION_ID:-none}" -o cat --no-pager 2>/dev/null |
+      sed -nE 's#.*Connected.*/code/(session_[A-Za-z0-9]+).*#\1#p') || true
+    if [ "$mode" = new ]; then id=$(grep -vxF -- "$old" <<<"$ids" | tail -n 1) || true
+    else id=$(head -n 1 <<<"$ids"); fi
+    [ -z "$id" ] || save_session "$name" "$id" "$dir"
   done
 }
 
@@ -42,9 +40,9 @@ elif [ -n "$id" ]; then
   # A failure within a minute means it could not be resumed. Later ones are for systemd.
   if [ "$rc" -eq 0 ] || [ -n "$stopping" ] || [ "$SECONDS" -gt 60 ]; then exit "$rc"; fi
   echo "could not resume $id (exit $rc), starting normally"
-  SECONDS=0
 fi
+watch_log "$mode" "$id" &
 rc=0
-claude remote-control --name "$name" --spawn same-dir --permission-mode "$PERMISSION_MODE" 2>&1 |
-  watch_log "$mode" "$id" || rc=$?
+claude remote-control --name "$name" --spawn same-dir --permission-mode "$PERMISSION_MODE" || rc=$?
+kill "$!" 2>/dev/null || true
 exit "$rc"
