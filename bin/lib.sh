@@ -22,3 +22,19 @@ trusted() {
     "${CLAUDE_CONFIG_DIR:-$HOME}/.claude.json" >/dev/null 2>&1
 }
 repo_url() { awk -v n="$1" '$1 == n { print $2; exit }' "$ROOT/repos.txt"; }
+
+# The session a project resumes: state/sessions/<name> holds its id and the folder
+# it belongs to. An id of "new:<old id>" asks the next start for a new session.
+session_file() { echo "$ROOT/state/sessions/$1"; }
+saved_session() { # <name> <dir>: prints the id, or nothing if the project has moved
+  local id= dir= f; f=$(session_file "$1")
+  [ -f "$f" ] || return 0
+  { read -r id && read -r dir; } <"$f" || true
+  [[ "$id" =~ ^(session_[A-Za-z0-9]+|new:(session_[A-Za-z0-9]+)?)$ ]] && [ "$dir" = "$2" ] || return 0
+  echo "$id"
+}
+save_session() { # <name> <id> <dir>
+  local f; f=$(session_file "$1")
+  mkdir -p "${f%/*}"
+  printf '%s\n%s\n' "$2" "$3" >"$f.tmp.$$" && mv "$f.tmp.$$" "$f"
+}

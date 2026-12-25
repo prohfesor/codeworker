@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# projects.sh list | status [name] | open <name> [--approve <id>] | close <name> | add <name> <git-url>
+# projects.sh list | status [name] | open <name> [--new] [--approve <id>] | close <name> | add <name> <git-url>
 set -euo pipefail
 . "$(dirname "$0")/lib.sh"
 . "$ROOT/bin/guard.sh"
@@ -51,7 +51,7 @@ link_env() {
 }
 
 open_project() {
-  local name="$1" approved="${2:-}" d="$PROJECTS_DIR/$1" url
+  local name="$1" approved="${2:-}" new="${3:-}" d="$PROJECTS_DIR/$1" url before after
   if [ ! -d "$d/.git" ]; then
     url=$(repo_url "$name")
     [ -n "$url" ] || die "unknown project: $name (use: add $name <git-url>)"
@@ -60,6 +60,7 @@ open_project() {
   fi
   link_env "$name"
   if running "$name"; then
+    [ -z "$new" ] || die "already open: close $name first, then open it with --new"
     echo "already open"; status "$name"; return
   fi
   if ! git -C "$d" fetch --all --prune --quiet </dev/null; then
@@ -74,6 +75,8 @@ open_project() {
     [ -n "$(repo_url "$name")" ] || die "not trusted and not in repos.txt: $name"
     trust "$d"
   fi
+  before=$(saved_session "$name" "$d")
+  if [ -n "$new" ]; then save_session "$name" "new:${before#new:}" "$d"; fi
   systemctl --user reset-failed "$(unit "$name")" 2>/dev/null || true
   systemctl --user start "$(unit "$name")"
   sleep "${START_WAIT:-8}"
@@ -82,6 +85,12 @@ open_project() {
     systemctl --user stop "$(unit "$name")" || true
     die "session did not start: $name"
   fi
+  after=$(saved_session "$name" "$d")
+  case "$after" in
+    ""|new:*) echo "WARNING: session id not saved yet, see: journalctl --user -u $(unit "$name")" ;;
+    "$before") echo "resumed: https://claude.ai/code/$after" ;;
+    *) echo "new session: https://claude.ai/code/$after" ;;
+  esac
   status "$name"
 }
 
@@ -91,8 +100,15 @@ case "$cmd" in
   status) if [ -n "$name" ]; then valid_name "$name"; status "$name"
           else for n in $(names); do status "$n"; done; df -h "$PROJECTS_DIR" | tail -1; fi ;;
   open) valid_name "$name"
-        [ $# -eq 2 ] || { [ $# -eq 4 ] && [ "$3" = --approve ]; } || die "usage: open <name> [--approve <id>]"
-        open_project "$name" "${4:-}" ;;
+        shift 2; new=; approve=
+        while [ $# -gt 0 ]; do
+          case "$1" in
+            --new) new=1; shift ;;
+            --approve) [ -n "${2:-}" ] || die "--approve needs an id"; approve="$2"; shift 2 ;;
+            *) die "usage: open <name> [--new] [--approve <id>]" ;;
+          esac
+        done
+        open_project "$name" "$approve" "$new" ;;
   close) valid_name "$name"; systemctl --user stop "$(unit "$name")"; status "$name" ;;
   add) valid_name "$name"; url="${3:-}"
        [[ -n "$url" && "$url" != -* && "$url" != *[[:space:]]* ]] || die "usage: add <name> <git-url>"
@@ -103,5 +119,5 @@ case "$cmd" in
        [ -z "$(tail -c1 "$ROOT/repos.txt")" ] || echo >>"$ROOT/repos.txt"
        echo "$name   $url" >>"$ROOT/repos.txt"
        status "$name" ;;
-  *) die "usage: projects.sh list | status [name] | open <name> [--approve <id>] | close <name> | add <name> <git-url>" ;;
+  *) die "usage: projects.sh list | status [name] | open <name> [--new] [--approve <id>] | close <name> | add <name> <git-url>" ;;
 esac

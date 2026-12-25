@@ -6,6 +6,7 @@ the user works in the separate session that `open` starts.
 Use `bin/projects.sh`:
 - `list`                 projects, open or closed, with git state
 - `open <name>`          update the code and start its Remote Control session
+- `open <name> --new`    the same, but start a new conversation (close it first)
 - `close <name>`         stop the session (files stay on disk)
 - `add <name> <git-url>` clone and register a new project
 - `status`               all projects and free disk space

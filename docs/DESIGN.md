@@ -38,6 +38,17 @@ use.) Server mode exits after about 10 minutes without network.
 So closing idle projects is our job: a timer stops a project unit after
 `IDLE_HOURS` without activity. It only stops the process and deletes nothing.
 
+## Resuming a session
+A plain `claude remote-control` restart brings the old session back but also adds
+an empty one with the same name. So the session id is kept in
+`state/sessions/<name>` (not in git) with the project's path, and the next start
+uses `--session-id`.
+- If the project has moved, the path differs and a new session starts.
+- If resuming fails, `serve.sh` starts normally and saves the id it gets. The docs
+  promise resuming for only about four hours after a stop.
+- `open <name> --new` starts a new conversation.
+- A resumed server handles only that session and ends with it.
+
 ## Folder trust
 Trusting `PROJECTS_DIR` does not cover the git repos inside it, so `open` saves
 the trust itself (`hasTrustDialogAccepted` in `~/.claude.json`) for repos listed
