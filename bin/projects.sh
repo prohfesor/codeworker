@@ -19,7 +19,7 @@ pick_url() {
 
 names() {
   {
-    awk '$1 !~ /^#/ && NF >= 2 { print $1 }' "$ROOT/repos.txt"
+    awk '$1 !~ /^#/ && NF >= 2 { print $1 }' "$PROJECT_LIST"
     for d in "$PROJECTS_DIR"/*/.git; do [ -d "$d" ] && basename "$(dirname "$d")"; done
   } | sort -u
 }
@@ -72,7 +72,7 @@ open_project() {
   guard "$name" "$d" "$approved"
   # Only repos the user listed are trusted without a terminal.
   if ! trusted "$d"; then
-    [ -n "$(repo_url "$name")" ] || die "not trusted and not in repos.txt: $name"
+    [ -n "$(repo_url "$name")" ] || die "not trusted and not in projects.txt: $name"
     trust "$d"
   fi
   before=$(saved_session "$name" "$d")
@@ -112,12 +112,12 @@ case "$cmd" in
   close) valid_name "$name"; systemctl --user stop "$(unit "$name")"; status "$name" ;;
   add) valid_name "$name"; url="${3:-}"
        [[ -n "$url" && "$url" != -* && "$url" != *[[:space:]]* ]] || die "usage: add <name> <git-url>"
-       [[ ! "$url" =~ ^https?://[^/]*@ ]] || die "remove the user name or token from the URL: repos.txt is committed"
+       [[ ! "$url" =~ ^https?://[^/]*@ ]] || die "remove the user name or token from the URL: it would be stored in plain text"
        [ -z "$(repo_url "$name")" ] || die "already listed: $name"
        url=$(pick_url "$url")
        [ -d "$PROJECTS_DIR/$name/.git" ] || git clone --quiet -- "$url" "$PROJECTS_DIR/$name" </dev/null || die "clone failed"
-       [ -z "$(tail -c1 "$ROOT/repos.txt")" ] || echo >>"$ROOT/repos.txt"
-       echo "$name   $url" >>"$ROOT/repos.txt"
+       [ -z "$(tail -c1 "$PROJECT_LIST")" ] || echo >>"$PROJECT_LIST"
+       echo "$name   $url" >>"$PROJECT_LIST"
        status "$name" ;;
   *) die "usage: projects.sh list | status [name] | open <name> [--new] [--approve <id>] | close <name> | add <name> <git-url>" ;;
 esac
