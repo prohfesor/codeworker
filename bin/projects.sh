@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # projects.sh list | status [name] | open <name> [--new] [--approve <id>] | close <name> | add <name> <git-url>
+# projects.sh hooks <name> [on [folder] | off]
 set -euo pipefail
 . "$(dirname "$0")/lib.sh"
 . "$ROOT/bin/guard.sh"
+. "$ROOT/bin/hooks.sh"
 export GIT_TERMINAL_PROMPT=0
 export GIT_SSH_COMMAND="ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o ConnectTimeout=15"
 
@@ -61,14 +63,16 @@ open_project() {
   link_env "$name"
   if running "$name"; then
     [ -z "$new" ] || die "already open: close $name first, then open it with --new"
-    echo "already open"; status "$name"; return
+    echo "already open"; hooks_report "$name" "$d"; status "$name"; return
   fi
-  if ! git -C "$d" fetch --all --prune --quiet </dev/null; then
+  if ! git -C "$d" -c core.hooksPath=/dev/null fetch --all --prune --quiet </dev/null; then
     echo "WARNING: fetch failed, the code may be out of date"
   elif [ -z "$(git -C "$d" status --porcelain)" ] && git -C "$d" rev-parse -q --verify '@{upstream}' >/dev/null; then
-    git -C "$d" merge --ff-only --quiet '@{upstream}' || echo "WARNING: branch has diverged, not updated"
+    # No hooks here: the update may bring a changed one, checked right below.
+    git -C "$d" -c core.hooksPath=/dev/null merge --ff-only --quiet '@{upstream}' || echo "WARNING: branch has diverged, not updated"
   fi
-  # After the update, so the check sees the code the session will run.
+  # After the update, so both checks see the code the session will run.
+  hooks_report "$name" "$d"
   guard "$name" "$d" "$approved"
   # Only repos the user listed are trusted without a terminal.
   if ! trusted "$d"; then
@@ -119,5 +123,13 @@ case "$cmd" in
        [ -z "$(tail -c1 "$PROJECT_LIST")" ] || echo >>"$PROJECT_LIST"
        echo "$name   $url" >>"$PROJECT_LIST"
        status "$name" ;;
-  *) die "usage: projects.sh list | status [name] | open <name> [--new] [--approve <id>] | close <name> | add <name> <git-url>" ;;
+  hooks) valid_name "$name"; d="$PROJECTS_DIR/$name"
+         [ -d "$d/.git" ] || die "not cloned: $name"
+         case "${3:-}" in
+           "") ;;
+           on | off) hooks_set "$name" "$d" "$3" "${4:-}" ;;
+           *) die "usage: hooks <name> [on [folder] | off]" ;;
+         esac
+         hooks_report "$name" "$d" ;;
+  *) die "usage: projects.sh list | status [name] | open <name> [--new] [--approve <id>] | close <name> | add <name> <git-url> | hooks <name> [on [folder] | off]" ;;
 esac

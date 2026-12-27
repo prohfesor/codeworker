@@ -59,6 +59,22 @@ it lists them and waits for the user's yes; a later change asks again. This is a
 warning, not a sandbox: it runs only at `open`, and does not inspect other code
 such as build scripts or files a hook calls.
 
+## Git hooks
+A repo can ship hooks as normal files, but a clone runs none until
+`core.hooksPath` is set, and that setting is never pushed or cloned. So `open`
+only informs, and never waits for an answer:
+- It lists tracked files with an exact client-side hook name (git runs no others),
+  hook tool configs, and anything already in `.git/hooks`.
+- `hooks <name> on|off` keeps the user's decision in `state/hooks/<name>` and sets
+  or clears `core.hooksPath`. The state is shown at every `open`.
+- If a hook folder changed since `on`, `open` turns the hooks off, shows the diff
+  and asks again. After `off` it only says that they changed.
+- Files that mention hooks are a hint. That search reads file contents, so it runs
+  only when the code has changed, for at most 5 seconds.
+
+Not covered: scripts outside the hook folder that a hook calls, and changes pulled
+in the middle of a session (seen at the next `open`).
+
 ## Git rules
 Installed as `~/.claude/CLAUDE.md`, so they apply in every project session:
 - Start: fetch and update before changing anything.
