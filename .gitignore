@@ -2,3 +2,4 @@ env/
 config
 state/
 .claude/
+projects.txt

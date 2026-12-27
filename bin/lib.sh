@@ -1,6 +1,9 @@
 # Shared by all scripts: the only place that loads and checks the config.
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 CONFIG="${CODEWORKER_CONFIG:-$ROOT/config}"
+# The real list stays out of git: this repository is public.
+PROJECT_LIST="$ROOT/projects.txt"
+[ -f "$PROJECT_LIST" ] || cp "$ROOT/projects.example" "$PROJECT_LIST"
 
 die() { echo "$*" >&2; exit 1; }
 
@@ -21,7 +24,7 @@ trusted() {
   jq -e --arg p "$1" '.projects[$p].hasTrustDialogAccepted == true' \
     "${CLAUDE_CONFIG_DIR:-$HOME}/.claude.json" >/dev/null 2>&1
 }
-repo_url() { awk -v n="$1" '$1 == n { print $2; exit }' "$ROOT/repos.txt"; }
+repo_url() { awk -v n="$1" '$1 == n { print $2; exit }' "$PROJECT_LIST"; }
 
 # The session a project resumes: state/sessions/<name> holds its id and the folder
 # it belongs to. An id of "new:<old id>" asks the next start for a new session.

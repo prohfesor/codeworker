@@ -52,7 +52,7 @@ uses `--session-id`.
 ## Folder trust
 Trusting `PROJECTS_DIR` does not cover the git repos inside it, so `open` saves
 the trust itself (`hasTrustDialogAccepted` in `~/.claude.json`) for repos listed
-in `repos.txt`. Add only repos you trust.
+in `projects.txt`. Add only repos you trust.
 
 Before that, `open` looks for `.claude/` files and `.mcp.json`. If there are any,
 it lists them and waits for the user's yes; a later change asks again. This is a
@@ -75,6 +75,8 @@ Installed as `~/.claude/CLAUDE.md`, so they apply in every project session:
 | File | In git | Purpose |
 |---|---|---|
 | `config.example` | yes | every setting, commented |
+| `projects.txt` | no | the real project list: name and git URL |
+| `projects.example` | yes | empty list, copied on first use |
 | `config` | no | this server's values |
 | `bin/lib.sh` | yes | the only loader and validator |
 
